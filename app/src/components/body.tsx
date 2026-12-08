@@ -170,26 +170,30 @@ interface TableData {
 }
 
 function tableToCSV(table: TableData): string {
-    const ret = table.columns.map(s => s.replaceAll('\\','\\\\').replaceAll(',','\\,')).join(',')+'\n'
+    const ret = table.columns.map(s => s.replaceAll(/(\\|,|")/g, '\\$1')).join(',')+'\n'
         + table.rows.map(
-            r => table.columns.map(c => r[c].toString().replaceAll('\\','\\\\').replaceAll(',', '\\,')).join(',')
+            r => table.columns.map(c => r[c].toString().replaceAll(/(\\|,|")/g, '\\$1')).join(',')
         ).join('\n');
     return ret;
 }
 
 async function executeQuery(tables: TableData[], queries: string[]): Promise<{result: string, error: boolean}> {
-  //console.log(tables);
+  if (queries.length <= 0) return {"result": "", "error": false};
   for (const i in tables) {
     if (!bridge_addTable(tables[i].name.replaceAll(' ', ''), tableToCSV(tables[i]))) {
         console.error(`Error adding ${tables[i].name}: ${bridge_get_result()}`);
         console.log(tableToCSV(tables[i]));
     }
   }
-  const ret = bridge_run_query(queries[0]);
-  if (ret == 0) {
-    return {"result": bridge_get_result(), "error": true};
+  let retstr = "";
+  for (const query in queries) {
+      const ret = bridge_run_query(queries[0]);
+      retstr += bridge_get_result();
+      if (ret == 0) {
+        return {"result": retstr, "error": true};
+      }
   }
-  return {"result": bridge_get_result(), "error": false};
+  return {"result": retstr, "error": false};
 }
 
 
